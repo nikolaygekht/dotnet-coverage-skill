@@ -15,17 +15,32 @@ The `dotnet-coverage` global tool must be installed:
 dotnet tool install -g dotnet-coverage
 ```
 
+## Obtaining Coverage Data
+
+Every analysis command requires a coverage XML file. Before running any analysis, resolve where the data comes from:
+
+1. If the user provided a specific file path, use that directly.
+2. Otherwise, look for `coverage.xml` in the project root.
+   - **If found**: check its modification time (`stat` or `ls -l`), report the date/age to the user, and ask: "Found coverage.xml from <date/time> (<N hours/days ago>). Do you want to use this file or re-collect coverage?" Wait for the user's answer before proceeding.
+   - **If not found**: tell the user no coverage data exists and you will collect it now, then proceed to collection.
+
+Do NOT silently reuse a stale file. Do NOT silently re-collect when a file already exists.
+
+After collecting or converting coverage data, check that the output file (e.g., `coverage.xml`) is listed in the project's `.gitignore`. If it is not, add it. Coverage files are large, machine-generated, and should never be committed.
+
 ## Collecting Coverage
 
 There are two ways to get coverage XML data. Do not wrap these in scripts — run them directly.
 
 ### Fresh collection from tests
 
-Collect directly to XML format:
+**Always collect against the solution file (`.sln`), never against an individual test project.** Running against the solution ensures all test projects execute and coverage spans the entire codebase. Find the `.sln` file first — if there are multiple, ask the user which one to use.
 
 ```bash
 dotnet-coverage collect "dotnet test <solution.sln>" -f xml -o coverage.xml
 ```
+
+Do NOT use paths to individual `.csproj` test projects (e.g., `MyProject.Tests/MyProject.Tests.csproj`) unless the user explicitly asks to scope collection to a specific test project.
 
 ### Converting Visual Studio binary coverage files
 
@@ -37,7 +52,7 @@ dotnet-coverage merge --output coverage.xml <file.coverage> -f xml
 
 ### Per-test collection
 
-To find what a specific test covers, collect coverage for just that test:
+To find what a specific test covers, collect coverage for just that test. Even here, run against the solution so all production assemblies are instrumented:
 
 ```bash
 dotnet-coverage collect "dotnet test <solution.sln> --filter FullyQualifiedName~<TestName>" -f xml -o test_coverage.xml
